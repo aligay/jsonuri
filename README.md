@@ -50,6 +50,79 @@ import * as jsonuri from 'jsonuri'
 
 ---
 
+## Immutable updates with Immer
+
+Inside an existing Immer `produce` callback, use `jsonuri` to edit the draft. To get the next state directly, use `jsonuri/immer`, which requires Immer 10 or later.
+
+```bash
+npm install jsonuri immer
+```
+
+### Using jsonuri inside Immer’s produce
+
+Import writes from the main entry and pass `draft` as the first argument. You can mix path operations and direct assignments in one callback.
+
+```ts
+import { produce } from 'immer'
+import { rm, set } from 'jsonuri'
+
+const state = { user: { name: 'Neo' }, list: ['a', 'b'], version: 1 }
+const next = produce(state, draft => {
+  set(draft, 'user/name', 'Tom')
+  rm(draft, 'list/0')
+  draft.version += 1
+})
+
+state.user.name // 'Neo'
+next.user.name // 'Tom'
+next.list // ['b']
+next.version // 2
+```
+
+Use the main entry in this callback. Writes from `jsonuri/immer` start a separate `produce` call, so ignoring their return value loses that update.
+
+### Single and batched writes with jsonuri/immer
+
+```ts
+import { get } from 'jsonuri'
+import { set, update } from 'jsonuri/immer'
+
+const state = { user: { name: 'Neo' }, list: ['a', 'b', 'c'] }
+const renamed = set(state, 'user/name', 'Tom')
+
+get(state, 'user/name') // 'Neo'
+get(renamed, 'user/name') // 'Tom'
+renamed.list === state.list // true
+
+const next = update(renamed, ({ rm, insert, swap }) => {
+  rm('list/0') // ['b', 'c']
+  insert('list/1', 'd', 'after') // ['b', 'c', 'd']
+  swap('list/0', 'list/2') // ['d', 'c', 'b']
+})
+next.user === renamed.user // true
+```
+
+The seven writes `set`, `rm`, `insert`, `mv`, `swap`, `up` and `down` accept the same arguments as the main entry and return the updated root object or array. Import reads and traversal from `jsonuri`.
+
+`update(data, callback)` calls `produce` once. Bound methods omit the first data argument, return `void` and edit one draft in order. Later calls see the updated indices. Run the callback synchronously and use the methods only during that callback. Thrown errors propagate and discard the draft. Errors that core methods only log do not trigger rollback.
+
+### React state updates
+
+Use a functional state updater to work with the latest state. This example uses the state shape above.
+
+```tsx
+setState(prev =>
+  update(prev, ({ set, up }) => {
+    set('user/name', 'Tom')
+    up('list/1')
+  }),
+)
+```
+
+Use a tree of plain objects and arrays. Immer shares unchanged branches and can return the original reference when nothing is written. Auto-freezing is enabled by default and can freeze shared branches of the input. Newly supplied objects are not automatically drafted. Copy them first if you plan to edit them in the same batch. TypeScript preserves the input type, so dynamic key additions and deletions do not change the inferred shape.
+
+---
+
 ## Path rules
 
 - Separator: `/` (e.g., `menu/popup/menuitem/0/value`)

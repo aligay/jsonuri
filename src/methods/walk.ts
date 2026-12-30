@@ -1,6 +1,6 @@
 import { isArray, isObject, noop } from '../util'
 import isCircular from './isCircular'
-import { normalizeUri } from './normalizeUri'
+import { formatUri } from './normalizeUri'
 
 export type WalkContext = {
   uri: string
@@ -39,7 +39,7 @@ export type WalkSyncCallback = (
 //   const uris: string[] = []
 //   let isStopped = false
 //   const ctx = (): WalkContext => ({
-//     uri: normalizeUri(uris),
+//     uri: formatUri(uris),
 //     stop: () => {
 //       isStopped = true
 //     },
@@ -138,7 +138,7 @@ const walkTopDownDFS = async (
   let isStopped = false
 
   const createContext = (): WalkContext => ({
-    uri: normalizeUri(uris),
+    uri: formatUri(uris),
     stop: () => {
       isStopped = true
     },
@@ -195,7 +195,7 @@ const walkBottomUpDFS = async (
   let isStopped = false
 
   const createContext = (): WalkContext => ({
-    uri: normalizeUri(uris),
+    uri: formatUri(uris),
     stop: () => {
       isStopped = true
     },
@@ -250,7 +250,7 @@ const walkTopDownBFS = async (
   let isStopped = false
 
   const createContext = (): WalkContext => ({
-    uri: normalizeUri(uris),
+    uri: formatUri(uris),
     stop: () => {
       isStopped = true
     },
@@ -297,7 +297,7 @@ const walkBottomUpBFS = async (
   let isStopped = false
 
   const createContext = (): WalkContext => ({
-    uri: normalizeUri(uris),
+    uri: formatUri(uris),
     stop: () => {
       isStopped = true
     },

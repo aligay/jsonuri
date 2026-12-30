@@ -17,14 +17,14 @@ import rm from './rm'
 import set from './set'
 
 const formPathIsPartOfToParentPath = (from: string, to: string) => {
-  const pathTo = to.split('/')
-  const pathFrom = from.split('/')
+  const pathTo = parseUri(to)
+  const pathFrom = parseUri(from)
   const parentPathTo = pathTo.slice(0, pathTo.length - 1)
   const parentPathForm = pathFrom.slice(0, pathTo.length - 1)
 
   if (pathTo.length > pathFrom.length) return false
 
-  return parentPathTo.join('/') === parentPathForm.join('/')
+  return parentPathTo.every((key, i) => key === parentPathForm[i])
 }
 
 export default (
@@ -65,7 +65,7 @@ export default (
 
     if (isParentInSameArray) {
       const _fromIndex = +(
-        from.split('/').slice(0, to.split('/').length).pop() ?? ''
+        parseUri(from).slice(0, parseUri(to).length).pop() ?? ''
       )
       if (toIndex < _fromIndex) {
         // 如果把 from 插入 to 位置后，改变了原来 from 的位置，则要先删除后添加

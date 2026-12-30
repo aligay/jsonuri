@@ -48,6 +48,79 @@ import * as jsonuri from 'jsonuri'
 
 ---
 
+## 使用 Immer 进行不可变更新
+
+已有 Immer 的 `produce` 回调时，直接用 `jsonuri` 修改草稿。希望直接得到新状态时，使用 `jsonuri/immer`。这个子入口需要 Immer 10 或更高版本。
+
+```bash
+npm install jsonuri immer
+```
+
+### 在 Immer 的 produce 中使用 jsonuri
+
+从主入口导入写操作，将 `draft` 作为第一个参数。路径操作和普通赋值可以写在同一个回调中。
+
+```ts
+import { produce } from 'immer'
+import { rm, set } from 'jsonuri'
+
+const state = { user: { name: 'Neo' }, list: ['a', 'b'], version: 1 }
+const next = produce(state, draft => {
+  set(draft, 'user/name', 'Tom')
+  rm(draft, 'list/0')
+  draft.version += 1
+})
+
+state.user.name // 'Neo'
+next.user.name // 'Tom'
+next.list // ['b']
+next.version // 2
+```
+
+在这个回调里使用主入口即可。`jsonuri/immer` 的写操作会单独调用 `produce`，忽略返回值会丢失这次更新。
+
+### 使用 jsonuri/immer 进行单次或批量更新
+
+```ts
+import { get } from 'jsonuri'
+import { set, update } from 'jsonuri/immer'
+
+const state = { user: { name: 'Neo' }, list: ['a', 'b', 'c'] }
+const renamed = set(state, 'user/name', 'Tom')
+
+get(state, 'user/name') // 'Neo'
+get(renamed, 'user/name') // 'Tom'
+renamed.list === state.list // true
+
+const next = update(renamed, ({ rm, insert, swap }) => {
+  rm('list/0') // ['b', 'c']
+  insert('list/1', 'd', 'after') // ['b', 'c', 'd']
+  swap('list/0', 'list/2') // ['d', 'c', 'b']
+})
+next.user === renamed.user // true
+```
+
+七个写操作 `set`、`rm`、`insert`、`mv`、`swap`、`up`、`down` 与主入口参数一致，返回更新后的根对象或数组。读取和遍历仍从 `jsonuri` 导入。
+
+`update(data, callback)` 只调用一次 `produce`。回调中的方法省略首个数据参数，返回 `void`，按调用顺序操作同一份草稿。后续操作使用更新后的索引。请同步执行回调，不要在回调结束后调用这些方法。抛出的异常会传递给调用方，草稿会被丢弃。核心方法仅记录错误的情况不会触发回滚。
+
+### 在 React 中更新状态
+
+使用函数式更新读取最新状态。以下示例沿用上面的 `state` 结构。
+
+```tsx
+setState(prev =>
+  update(prev, ({ set, up }) => {
+    set('user/name', 'Tom')
+    up('list/1')
+  }),
+)
+```
+
+请使用普通对象和数组组成的树。Immer 会复用未修改的分支，未发生写入时可返回原引用。默认自动冻结结果，原数据中共享的分支也可能被冻结。外部传入的新对象不会自动变成草稿，如果还要在同一批次修改它，请先复制该对象。TypeScript 返回类型沿用输入类型，动态增删字段不会改变推断的类型。
+
+---
+
 ## 路径规则
 
 - 分隔符：`/`（如 `menu/popup/menuitem/0/value`）
