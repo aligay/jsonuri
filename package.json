@@ -56,7 +56,7 @@
     "package": "pnpm run build && node scripts/package.mjs",
     "prepare": "husky",
     "prepublishOnly": "pnpm run build",
-    "release": "pnpm run package && npm publish ./dist/package",
+    "release": "gh workflow run deploy.yml --ref master",
     "test": "pnpm run coverage",
     "tsc": "tsc"
   },

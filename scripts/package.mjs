@@ -16,6 +16,7 @@ const manifest = {
   name: pkg.name,
   version: pkg.version,
   license: pkg.license,
+  repository: pkg.repository,
   exports: pkg.exports,
   main: pkg.main,
   module: pkg.module,
