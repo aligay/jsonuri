@@ -39,28 +39,39 @@
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist",
-    "index.d.ts"
+    "dist/index.d.ts",
+    "dist/index.mjs",
+    "dist/index.umd.cjs",
+    "dist/immer.d.ts",
+    "dist/immer.mjs",
+    "dist/immer.cjs"
   ],
   "scripts": {
-    "build": "vite build && vite build --mode immer && tsc",
+    "build": "vite build && vite build --mode immer && tsc --outDir dist/types && rollup -c rollup.types.mjs",
     "codecov": "codecov -t your_token_here",
     "coverage": "vitest run --coverage --coverage.reporter=lcov",
     "dev": "vitest -w --ui --no-open",
     "lint": "prettier --write .",
+    "ncu": "npm-check-updates -u --deep",
+    "package": "pnpm run build && node scripts/package.mjs",
     "prepare": "husky",
     "prepublishOnly": "pnpm run build",
+    "release": "pnpm run package && npm publish ./dist/package",
     "test": "pnpm run coverage",
     "tsc": "tsc"
   },
   "devDependencies": {
     "@types/serialize-javascript": "^5.0.4",
+    "@typescript/typescript6": "^6.0.2",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "^5.1.2",
     "husky": "^9.1.7",
     "immer": "^11.2.26",
+    "npm-check-updates": "^23.1.1",
     "prettier": "^3.10.3",
     "prettier-plugin-organize-imports": "^4.3.0",
+    "rollup": "^5.2.1",
+    "rollup-plugin-dts": "^6.5.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

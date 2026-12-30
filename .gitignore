@@ -40,3 +40,4 @@ dist/
 *.sw?
 
 coverage/
+.pi-glla

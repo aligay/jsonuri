@@ -1,6 +1,6 @@
 # jsonuri
 
-[English](README.md) | 简体中文
+[English](../README.md) | 简体中文
 
 一个轻量级、强大的 JSON 对象操作工具库，使用 linux 路径风格表达式来访问和修改嵌套的 JSON 数据，能快速访问数据的上级结构。
 

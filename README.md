@@ -1,6 +1,6 @@
 # jsonuri
 
-English | [简体中文](README.zh_CN.md)
+English | [简体中文](https://github.com/aligay/jsonuri/blob/master/docs/README.zh_CN.md)
 
 A lightweight and powerful JSON object manipulation library that uses Linux-style path expressions to access and modify nested JSON data, allowing quick access to parent structures of data.
 
