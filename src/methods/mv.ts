@@ -1,90 +1,55 @@
 import {
   delValue,
-  Direction,
-  DIRECTION_REQUIRED,
+  type Direction,
+  insertValue,
   isArray,
   isObject,
-  isString,
-  showError,
-  THE_PARAMETER_IS_ILLEGAL,
-  toString,
 } from '../util'
-import get from './get'
-import insert from './insert'
-import { normalizeUri } from './normalizeUri'
-import { parseUri } from './parseUri'
-import rm from './rm'
+import { isAncestor, locate } from './writePath'
+import { formatUri } from './normalizeUri'
 import set from './set'
-
-const formPathIsPartOfToParentPath = (from: string, to: string) => {
-  const pathTo = parseUri(to)
-  const pathFrom = parseUri(from)
-  const parentPathTo = pathTo.slice(0, pathTo.length - 1)
-  const parentPathForm = pathFrom.slice(0, pathTo.length - 1)
-
-  if (pathTo.length > pathFrom.length) return false
-
-  return parentPathTo.every((key, i) => key === parentPathForm[i])
-}
 
 export default (
   data: any,
-  from: string | number,
-  to: string | number,
+  fromUri: string | number,
+  toUri: string | number,
   direction: Direction = 'before',
 ): void => {
-  from = toString(from)
-  to = toString(to)
-  if (!(data && from && to && isString(from) && isString(to))) {
-    showError(THE_PARAMETER_IS_ILLEGAL)
-    return
-  }
-  if (from === to) return
+  const source = locate(data, fromUri)
+  if (!source.exists) throw new Error('Missing move source')
+  const target = locate(data, toUri)
+  if (source.parent === target.parent && source.key === target.key) return
+  if (isAncestor(source.keys, target.keys))
+    throw new Error('Cannot move into a descendant')
 
-  const DataTo = get(data, to)
-  const dataFrom = get(data, from)
-
-  const parentToPath = normalizeUri(to + '/..')
-  const parentTo = parentToPath ? get(data, parentToPath) : data
-  const fromIndex: number = +(parseUri(from).pop() ?? '')
-  const toIndex: number = +(parseUri(to).pop() ?? '')
-
-  if (isArray(parentTo)) {
-    if (!direction) throw new Error(DIRECTION_REQUIRED)
-
-    const isInSameArray =
-      normalizeUri(from + '/..') === normalizeUri(to + '/..')
-
-    if (isInSameArray) {
-      insert(data, to, dataFrom, direction)
-      delValue(parentTo, fromIndex + (toIndex > fromIndex ? 0 : 1))
-      return
-    }
-
-    const isParentInSameArray = formPathIsPartOfToParentPath(from, to)
-
-    if (isParentInSameArray) {
-      const _fromIndex = +(
-        parseUri(from).slice(0, parseUri(to).length).pop() ?? ''
-      )
-      if (toIndex < _fromIndex) {
-        // 如果把 from 插入 to 位置后，改变了原来 from 的位置，则要先删除后添加
-        rm(data, from)
-        insert(data, to, dataFrom, direction)
-        return
-      }
-    }
-
-    insert(data, to, dataFrom, direction)
-    rm(data, from)
-
+  const value = source.parent[source.key]
+  if (isArray(target.parent)) {
+    const index = Number(target.key)
+    insertValue(target.parent, index, value, direction)
+    // Insertion before the source shifts it only within the same array.
+    const shifted =
+      source.parent === target.parent && index < Number(source.key)
+    delValue(source.parent, shifted ? Number(source.key) + 1 : source.key)
     return
   }
 
-  if (!isObject(DataTo)) {
-    throw new Error(`'${to}': ${DataTo as string} is primitive values`)
-  }
+  const destination = target.parent[target.key]
+  if (!target.exists || !isObject(destination))
+    throw new Error('Expected an object destination')
+  // Preserve the existing object move convention: copy the full source uri.
+  const dest = locateDestination(destination, source.keys)
+  set(dest.parent, formatUri(dest.keys), value)
+  delValue(source.parent, source.key)
+}
 
-  set(data, to + '/' + from, dataFrom)
-  rm(data, from)
+function locateDestination(parent: any, keys: string[]) {
+  for (const [i, key] of keys.entries()) {
+    if (!isObject(parent)) throw new Error('Invalid move destination')
+    if (!Object.prototype.hasOwnProperty.call(parent, key)) {
+      if (isArray(parent)) throw new Error('Expected an object destination')
+      return { parent, keys: keys.slice(i) }
+    }
+    parent = parent[key]
+  }
+  throw new Error('Move destination already exists')
 }

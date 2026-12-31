@@ -125,115 +125,49 @@ export type WalkSyncCallback = (
 //   }
 // }
 
-/**
- * Depth-First Search (DFS) - Top-Down traversal
- */
-const walkTopDownDFS = async (
-  obj: any,
-  onEnter: WalkCallback = noop,
-): Promise<void> => {
-  if (isCircular(obj)) throw new Error('Input object is a circular structure')
-
+// Track only the active path. Shared subtrees can be visited again.
+async function walkDFS(obj: any, callback: WalkCallback, bottomUp: boolean) {
+  const ancestors = new Set<object>()
   const uris: string[] = []
-  let isStopped = false
+  let stopped = false
+  const stop = () => {
+    stopped = true
+  }
 
-  const createContext = (): WalkContext => ({
-    uri: formatUri(uris),
-    stop: () => {
-      isStopped = true
-    },
-  })
-
-  const dfs = async (
+  async function visit(
     val: any,
-    key: string | null = null,
-    parent: any = null,
-  ): Promise<void> => {
-    if (isStopped) return
+    key: string | null,
+    parent: any,
+  ): Promise<void> {
+    const container = isObject(val)
+    if (container && ancestors.has(val))
+      throw new Error('Input object is a circular structure')
     if (key !== null) uris.push(key)
-
-    const isRoot = uris.length === 0
-    if (!isRoot) {
-      const ctx = createContext()
-      await Promise.resolve(onEnter(val, key!, parent, ctx))
-      if (isStopped) return
+    // Top-down DFS historically skips the root.
+    if (!bottomUp && key !== null) {
+      await callback(val, key, parent, { uri: formatUri(uris), stop })
+      if (stopped) return
     }
-
-    if (isObject(val) || isArray(val)) {
-      for (const [k, v] of Object.entries(val)) {
-        await dfs(v, k, val)
-        if (isStopped) break
+    if (container) {
+      ancestors.add(val)
+      for (const k of Object.keys(val)) {
+        await visit(val[k], k, val)
+        if (stopped) return
       }
+      ancestors.delete(val)
     }
-
+    if (bottomUp)
+      await callback(val, key!, parent, { uri: formatUri(uris), stop })
     if (key !== null) uris.pop()
   }
 
-  await dfs(obj)
+  await visit(obj, null, null)
 }
 
-/**
- * Synchronous Depth-First Search (DFS) - Top-Down traversal
- */
-// const walkTopDownDFSSync = (
-//   obj: any,
-//   onEnter: WalkSyncCallback = noop,
-// ): void => {
-//   _walk(obj, onEnter, { order: 'topDown', algorithm: 'DFS' })
-// }
-
-/**
- * Depth-First Search (DFS) - Bottom-Up traversal
- */
-const walkBottomUpDFS = async (
-  obj: any,
-  onLeave: WalkCallback = noop,
-): Promise<void> => {
-  if (isCircular(obj)) throw new Error('Input object is a circular structure')
-
-  const uris: string[] = []
-  let isStopped = false
-
-  const createContext = (): WalkContext => ({
-    uri: formatUri(uris),
-    stop: () => {
-      isStopped = true
-    },
-  })
-
-  const dfs = async (
-    val: any,
-    key: string | null = null,
-    parent: any = null,
-  ): Promise<void> => {
-    if (isStopped) return
-    if (key !== null) uris.push(key)
-
-    if (isObject(val)) {
-      for (const [k, v] of Object.entries(val)) {
-        await dfs(v, k, val)
-        if (isStopped) break
-      }
-    }
-
-    const ctx = createContext()
-    await Promise.resolve(onLeave(val, key!, parent, ctx))
-
-    if (key != null) uris.pop()
-  }
-
-  await dfs(obj)
-}
-
-/**
- * Synchronous Depth-First Search (DFS) - Bottom-Up traversal
- */
-// const walkBottomUpDFSSync = (
-//   obj: any,
-//   onLeave: WalkSyncCallback = noop,
-// ): void => {
-//   _walk(obj, onLeave, { order: 'bottomUp', algorithm: 'DFS' })
-// }
+const walkTopDownDFS = (obj: any, onEnter: WalkCallback = noop) =>
+  walkDFS(obj, onEnter, false)
+const walkBottomUpDFS = (obj: any, onLeave: WalkCallback = noop) =>
+  walkDFS(obj, onLeave, true)
 
 /**
  * Breadth-First Search (BFS) - Top-Down traversal
@@ -320,8 +254,7 @@ const walkBottomUpBFS = async (
     const { val, key, parent, uris: currentUris } = postOrder.pop()!
     uris.splice(0, uris.length, ...currentUris)
 
-    const ctx = createContext()
-    await Promise.resolve(onLeave(val, key!, parent, ctx))
+    if (!isStopped) await onLeave(val, key!, parent, createContext())
   }
 }
 

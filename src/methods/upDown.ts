@@ -14,11 +14,11 @@ import { parseUri } from './parseUri'
 
 const upDown = (
   data: any,
-  path: string | number,
+  uri: string | number,
   direction: 1 | -1,
   gap = 1,
 ) => {
-  path = toString(path)
+  uri = toString(uri)
   if (!(isNatural(gap) && gap > 0)) {
     showError(THE_PARAMETER_IS_ILLEGAL)
     return
@@ -29,15 +29,15 @@ const upDown = (
   }
 
   // 找不到父级，就返回本身
-  const parentPath = parent(path)
-  const parentData = parentPath ? get(data, parentPath) : data
+  const parentUri = parent(uri)
+  const parentData = parentUri ? get(data, parentUri) : data
 
   if (!isArray(parentData)) {
     showError(MUST_BE_ARRAY)
     return
   }
   const len = parentData.length
-  const fromIndex = +(parseUri(path).pop() as string)
+  const fromIndex = +(parseUri(uri).pop() as string)
 
   if (!isNatural(fromIndex) || fromIndex > len - 1) return
   let toIndex = fromIndex + direction * gap
@@ -65,10 +65,10 @@ const upDown = (
   return data
 }
 
-export const up = (data: any, path: string | number, gap?: number): void => {
-  return upDown(data, path, -1, gap)
+export const up = (data: any, uri: string | number, gap?: number): void => {
+  return upDown(data, uri, -1, gap)
 }
 
-export const down = (data: any, path: string | number, gap?: number): void => {
-  return upDown(data, path, 1, gap)
+export const down = (data: any, uri: string | number, gap?: number): void => {
+  return upDown(data, uri, 1, gap)
 }

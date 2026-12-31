@@ -1,7 +1,7 @@
 {
   "name": "jsonuri",
   "version": "4.1.0",
-  "description": "Use URI path to get or set data",
+  "description": "Read and update nested JSON data by URI",
   "keywords": [
     "array",
     "data",
@@ -39,6 +39,7 @@
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
   "files": [
+    "llms.txt",
     "dist/index.d.ts",
     "dist/index.mjs",
     "dist/index.umd.cjs",
@@ -53,7 +54,7 @@
     "dev": "vitest -w --ui --no-open",
     "lint": "prettier --write .",
     "ncu": "npm-check-updates -u --deep",
-    "package": "pnpm run build && node scripts/package.mjs",
+    "package": "pnpm run build && node scripts/package.mjs && node --test scripts/check-docs.mjs",
     "prepare": "husky",
     "prepublishOnly": "pnpm run build",
     "release": "gh workflow run deploy.yml --ref master",

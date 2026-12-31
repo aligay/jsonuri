@@ -1,0 +1,87 @@
+# jsonuri
+
+> Read, edit and traverse nested JavaScript objects and arrays by URI. Use the reference bundled with the installed package. The 5.x design document describes proposals.
+
+Install with `npm install jsonuri`. Use named imports or `const { get } = require('jsonuri')`. Run each example independently in Node.js ESM.
+
+## Read and edit in place
+
+```js
+import assert from 'node:assert/strict'
+import { get, set, parseUri, normalizeUri, parent, parents } from 'jsonuri'
+
+const data = { users: [{ name: 'Ada' }], 'a/b': 7 }
+const uri = normalizeUri('users', 0, 'name')
+assert.deepEqual(parseUri(uri), ['users', '0', 'name'])
+assert.equal(parent(uri), 'users/0')
+assert.deepEqual(parents(uri), ['users/0', 'users'])
+assert.equal(get(data, '/'), data)
+assert.equal(get(data, 'a\\/b'), 7)
+set(data, uri, 'Lin')
+assert.equal(get(data, 'users/@last/name'), 'Lin')
+```
+
+- A URI identifies a node. A segment is one key or index. Parsing skips empty segments and `.`. Each `..` removes one segment. Going above the root yields an empty segment list.
+- Use `get(data, uri)` for reads. A missing key returns undefined. Array selectors include `@first`, `@last` and `@length-2` for the second-to-last element.
+- Use trusted URIs. Avoid `constructor`, `prototype` and `__proto__`. Use explicit numeric indices for writes. Create missing arrays explicitly because `set` creates objects for intermediate nodes.
+
+## Reorder and delete
+
+```js
+import assert from 'node:assert/strict'
+import { insert, mv, rm, swap, up, down } from 'jsonuri'
+
+const items = ['a', 'b']
+insert(items, 2, 'c')
+mv(items, 0, 2, 'after')
+assert.deepEqual(items, ['b', 'c', 'a'])
+swap(items, 0, 1)
+up(items, 2)
+down(items, 1)
+rm(items, 0)
+assert.deepEqual(items, ['b', 'a'])
+```
+
+- `insert(data, uri, value, direction)` and `mv(data, fromUri, toUri, direction)` default to 'before'. Use 'after' to place after the original target. The array length is an append position. Invalid indices throw.
+- Moving `a/x` into object `b` creates `b/a/x`. Avoid occupied destinations. Moving into a descendant or swapping ancestors with descendants throws.
+- `rm` splices arrays. Later indices change immediately. Keep the original root reference for core writes.
+
+## Find the first match
+
+```js
+import assert from 'node:assert/strict'
+import { walk } from 'jsonuri'
+
+const visited = []
+await walk({ a: { id: 7 }, b: 8 }, (value, key, parent, ctx) => {
+  visited.push(ctx.uri)
+  if (value === 7) return ctx.stop()
+})
+assert.deepEqual(visited, ['a', 'a/id'])
+```
+
+Always await traversal. `walk` aliases `walkTopDownDFS` and skips the root. `walkBottomUpDFS`, `walkTopDownBFS` and `walkBottomUpBFS` include the root. All four stop further callbacks on `ctx.stop()`. DFS detects cycles as it visits nodes. BFS checks the whole input first. Use `isCircular(data)` for a separate full check.
+
+## Immutable updates
+
+Install `immer` version 10 or later alongside jsonuri. Import writes from `jsonuri/immer` and keep the returned state. Inside an existing Immer produce callback, use the core writes on the draft.
+
+```js
+import assert from 'node:assert/strict'
+import { update } from 'jsonuri/immer'
+
+const data = { items: [1, 2] }
+const next = update(data, ({ set, rm }) => {
+  set('items/1', 3)
+  rm('items/0')
+})
+assert.deepEqual(next.items, [3])
+assert.deepEqual(data.items, [1, 2])
+```
+
+Keep the update callback synchronous. Its bound methods omit the data argument.
+
+## References
+
+- [English API](https://github.com/aligay/jsonuri#readme)
+- [简体中文](https://github.com/aligay/jsonuri/blob/master/docs/README.zh_CN.md)

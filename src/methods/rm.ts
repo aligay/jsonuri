@@ -1,21 +1,21 @@
-import { delValue, isComplexPath, NULL, toString, UNDEFINED } from '../util'
+import { delValue, isComplexPath, NULL, toString } from '../util'
 import get from './get'
 import { parseUri } from './parseUri'
 
-export default <T = any>(data: T, path?: string | number): T => {
-  if (path == NULL) return data
+export default <T = any>(data: T, uri?: string | number): T => {
+  if (uri == NULL) return data
 
-  path = toString(path)
-  if (!(data && path)) return data
-  if (!isComplexPath(path)) {
-    delValue(data, path)
+  uri = toString(uri)
+  if (!(data && uri)) return data
+  if (!isComplexPath(uri)) {
+    delValue(data, uri)
     return data
   }
 
-  const keys = parseUri(path)
+  const keys = parseUri(uri)
   if (!keys.length) return data
-  const parent = keys.length === 1 ? data : get(data, path + '/..')
-  if (parent === UNDEFINED) return data
+  const parent = keys.length === 1 ? data : get(data, uri + '/..')
+  if (parent == NULL) return data
   const key = keys[keys.length - 1]
 
   delValue(parent, key)

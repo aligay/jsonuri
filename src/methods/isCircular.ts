@@ -9,7 +9,7 @@ const _isCircular = (obj: any, _seen: any[] = []): boolean => {
   _seen.push(obj)
 
   for (const key in obj) {
-    if (obj.hasOwnProperty(key)) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
       const val = obj[key]
       if (isObject(val)) {
         if (~_seen.indexOf(val) || _isCircular(val, _seen.slice())) {

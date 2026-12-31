@@ -1,11 +1,13 @@
 import {
   NULL,
+  isArray,
   THE_PARAMETER_IS_ILLEGAL,
   isComplexPath,
   setValue,
   showError,
   toString,
 } from '../util'
+import { isArrayIndex } from './writePath'
 import { parseUri } from './parseUri'
 
 /**
@@ -18,32 +20,31 @@ const isPrototypePolluted = (key: string): boolean =>
 
 export default <T = any>(
   data: T,
-  path: string | number,
+  uri: string | number,
   value: any,
 ): undefined => {
-  path = toString(path)
+  uri = toString(uri)
 
-  if (!(data && path)) return showError(THE_PARAMETER_IS_ILLEGAL) as any
+  if (!(data && uri)) return showError(THE_PARAMETER_IS_ILLEGAL) as any
 
-  if (!isComplexPath(path)) {
-    setValue(data, path, value)
+  if (!isComplexPath(uri)) {
+    if (isArray(data) && uri !== 'length' && !isArrayIndex(uri)) return
+    setValue(data, uri, value)
     return
   }
 
-  const keys = parseUri(path)
+  const keys = parseUri(uri)
 
   for (let i = 0, len = keys.length; i < len; i++) {
     const key = keys[i]
 
     if (isPrototypePolluted(key)) continue
 
-    if ((data as any)[key] == NULL) {
-      ;(data as any)[key] = {}
-    }
-    if (i === len - 1) {
-      setValue(data, key, value)
-    } else {
-      data = (data as any)[key]
-    }
+    const last = i === len - 1
+    if (isArray(data) && !(last && key === 'length') && !isArrayIndex(key))
+      return
+    if (last) return setValue(data, key, value)
+    if ((data as any)[key] == NULL) setValue(data, key, {})
+    data = (data as any)[key]
   }
 }

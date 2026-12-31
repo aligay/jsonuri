@@ -20,16 +20,24 @@ import { parseUri, type UriSegment } from './parseUri'
 //       : undefined
 //   : T
 
-// export default function get<T, P extends string>(data: any, path: P): GetPathValue<T, SplitPath<P>>
-// export default function get<T, P extends UriSegment>(data: any, path: P): any
+// export default function get<T, P extends string>(data: any, uri: P): GetPathValue<T, SplitPath<P>>
+// export default function get<T, P extends UriSegment>(data: any, uri: P): any
 
-export default function get<T = any>(data: any, path: UriSegment): T {
-  if (path === '/') return data
-  if (path === '') return UNDEFINED
+export default function get<T = any>(data: any, uri: UriSegment): T {
+  if (uri === '/') return data
+  if (uri === '') return UNDEFINED
   if (data == NULL) return UNDEFINED
-  if (!isComplexPath(path)) return data[path as string]
+  if (
+    !isComplexPath(uri) &&
+    !(
+      isArray(data) &&
+      isString(uri) &&
+      (uri.startsWith('@') || uri.startsWith('[@'))
+    )
+  )
+    return data[uri as string]
 
-  const keys = parseUri(path)
+  const keys = parseUri(uri)
   if (keys.length === 0) return UNDEFINED
 
   let current = data

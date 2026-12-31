@@ -2,7 +2,9 @@
 
 English | [简体中文](https://github.com/aligay/jsonuri/blob/master/docs/README.zh_CN.md)
 
-A lightweight and powerful JSON object manipulation library that uses Linux-style path expressions to access and modify nested JSON data, allowing quick access to parent structures of data.
+jsonuri uses a URI to locate a node in nested objects and arrays. For example, `users/0/name` selects the first user's name.
+
+[AI quick reference](llms.txt) · Prefer the copy shipped with your installed version at `node_modules/jsonuri/llms.txt`.
 
 [![npm](https://img.shields.io/npm/v/jsonuri.svg)](https://www.npmjs.com/package/jsonuri)
 [![codecov](https://codecov.io/gh/aligay/jsonuri/branch/master/graph/badge.svg)](https://app.codecov.io/gh/aligay/jsonuri/blob/master/dist%2Findex.js)
@@ -60,7 +62,7 @@ npm install jsonuri immer
 
 ### Using jsonuri inside Immer’s produce
 
-Import writes from the main entry and pass `draft` as the first argument. You can mix path operations and direct assignments in one callback.
+Import writes from the main entry and pass `draft` as the first argument. You can mix URI operations and direct assignments in one callback.
 
 ```ts
 import { produce } from 'immer'
@@ -123,23 +125,13 @@ Use a tree of plain objects and arrays. Immer shares unchanged branches and can 
 
 ---
 
-## Path rules
+## URI rules
 
-- Separator: `/` (e.g., `menu/popup/menuitem/0/value`)
-
-- Current level: `.` ; parent: `..`
-
-- Escaped slash: use `\/` inside key names, e.g., `a\/b/c` parses to segments `["a/b", "c"]`
-
-- Array shortcut segments (only parsed in `get`, and the current value must be an array):
-  - `@first` (first element)
-  - `@last` or `@length-1` (last element)
-  - `@length-N` (the N-th from the end, `N` ≥ 0 and integer)
-
-- Determining **simple key** vs **complex path**:
-  If the passed `path` is a string without `/` or a non-negative integer index, it is treated as “simple key/index”; otherwise it is parsed as a “complex path”.
-
-> If during path parsing the parent exceeds the root (for example too many `..`), parsing will be considered invalid and return an empty result.
+- A URI identifies a node. Use `uri` for the whole location and `key` for the current key. `parseUri('users/0/name')` returns three segments, `['users', '0', 'name']`.
+- `get(data, '/')` reads the root. `get(data, '')` returns `undefined`. Parsing skips `.` and moves up one level for `..`. Going above the root gives `[]` from `parseUri`.
+- Escape a slash in a key as `\/`. In JavaScript, use `get({ 'a/b': 1 }, 'a\\/b')` to read that key.
+- Array indices start at zero. Reads support `@first`, `@last` and `@length-N` with N starting at 1. Prefer numeric indices for writes.
+- `jsonuri` mutates data in place. `jsonuri/immer` returns the next state and requires Immer 10 or later.
 
 ---
 
@@ -167,9 +159,9 @@ The following examples assume the variable `data` is the JSON above.
 
 ## API
 
-### `get(data, path)`
+### `get(data, uri)`
 
-Read value by path.
+Read value by URI.
 
 ```ts
 get(data, 'menu/id') // 123
@@ -180,13 +172,13 @@ get([10, 11, 12], '@length-2') // 11
 get(data, '/') // entire data
 ```
 
-> If `null/undefined` is encountered along the way, return that value directly; invalid path returns `undefined`.
+> If `null/undefined` is encountered along the way, return that value directly; invalid URI returns `undefined`.
 
 ---
 
-### `set(data, path, value)`
+### `set(data, uri, value)`
 
-Write value by path. Missing intermediate levels will be created as objects.
+Write value by URI. Missing intermediate levels will be created as objects.
 For arrays, `splice` will be used; writing key name `length` will shrink/expand array length.
 
 ```ts
@@ -202,13 +194,11 @@ set(arr, 'length', 2)
 arr // [0,1]
 ```
 
-> Protected key names: `__proto__` / `prototype` / `constructor` will be **skipped** (not created/written).
-
 ---
 
-### `rm(data, path)`
+### `rm(data, uri)`
 
-Delete value/item by path (`delete` for objects, `splice` for arrays).
+Delete value/item by URI (`delete` for objects, `splice` for arrays).
 
 ```ts
 rm(data, 'menu/id')
@@ -220,9 +210,9 @@ get(data, 'menu/list') // [0,2,3,4]
 
 ---
 
-### `insert(data, path, value, direction = 'before')`
+### `insert(data, uri, value, direction = 'before')`
 
-**Only effective for arrays**: insert an element **before/after** the index pointed by `path`.
+**Only effective for arrays**: insert an element **before/after** the index pointed by `uri`.
 `direction` only supports `'before' | 'after'`.
 
 ```ts
@@ -239,7 +229,7 @@ insert(data, 'menu/list/2', -1, 'after') // [9999,0,1,2,-1,3,4]
 
 ---
 
-### `mv(data, fromPath, toPath, direction = 'before')`
+### `mv(data, fromUri, toUri, direction = 'before')`
 
 Move node. Common usage is moving **array elements** across/same level to target index before/after.
 
@@ -253,17 +243,13 @@ mv(data, 'menu/list/0', 'menu/list/3', 'before')
 get(data, 'menu/list') // [1,2,0,3,4]
 ```
 
-**When the parent container of `toPath` is an object/value other than array**:
-
-- If `get(data, toPath)` is not an object/function, throw error (primitive values).
-- Otherwise, put the value of `fromPath` under new path **`toPath + '/' + fromPath`**, then delete `fromPath`.
-  (This is the actual behavior in source code; note the new key name/nesting may include multiple segments of `fromPath`.)
+Moving into an object preserves the full source URI. Moving `a/x` into object `b` creates `b/a/x`. A missing source, invalid index, occupied destination field or move into a descendant throws.
 
 ---
 
-### `swap(data, pathA, pathB)`
+### `swap(data, uriA, uriB)`
 
-Swap values of two paths (non-existent sources will log error and keep original).
+Swap values of two URIs (non-existent sources will log error and keep original).
 
 ```ts
 set(data, 'menu/list', [0, 1, 2, 3, 4])
@@ -273,9 +259,9 @@ get(data, 'menu/list') // [4,1,2,3,0]
 
 ---
 
-### `up(data, path, step = 1)` / `down(data, path, step = 1)`
+### `up(data, uri, gap = 1)` / `down(data, uri, gap = 1)`
 
-Move an **array** element up/down by `step`; out-of-bounds will be clamped to the edge.
+Move an **array** element up/down by `gap`; out-of-bounds will be clamped to the edge.
 
 ```ts
 set(data, 'menu/list', [0, 1, 2, 3, 4])
@@ -291,7 +277,7 @@ get(data, 'menu/list') // [0,3,2,1,4]
 
 ### `normalizeUri(...parts)`
 
-Combine and normalize path segments (handle `.`, `..`, and array/nested arguments).
+Combine and normalize URI segments (handle `.`, `..`, and array/nested arguments).
 
 ```ts
 normalizeUri('a', 'b') // 'a/b'
@@ -301,15 +287,15 @@ normalizeUri(['a', 'b', '../'], 'c') // 'a/c'
 Related helpers:
 
 - `parseUri(input)` → returns **segment array** (with escape and `..` handled)
-- `parent(path)` → returns parent path or `null`
-- `parents(path)` → returns all parent paths from near to far (excluding self), e.g., `a/b/c` → `['a/b','a']`
+- `parent(uri)` → returns parent URI or `null`
+- `parents(uri)` → returns all parent URIs from near to far (excluding self), e.g., `a/b/c` → `['a/b','a']`
 
 ---
 
 ### Traversal (with stop capability)
 
 All traversal callback signatures are the same:
-`(value, key, parent, { uri, stop }) => any | Promise<any>`
+`(value, key, parent, { uri, stop }) => void | Promise<void>`
 
 - `walk` / `walkTopDownDFS` (same implementation)
   Top-down **DFS-preorder**; callback is **not** invoked on root node, only on root’s children and below.
@@ -330,11 +316,11 @@ await walk({ a: { a1: 'x' } }, (val, key, parent, { uri, stop }) => {
   // callback not triggered at root {a:{a1:'x'}}
   // First:  val={a1:'x'}, key='a',   uri='a'
   // Second: val='x',      key='a1',  uri='a/a1'
-  if (uri === 'a/a1') stop() // can stop further traversal
+  if (uri === 'a/a1') return stop() // can stop further traversal
 })
 ```
 
-> If input object has circular references, all four traversals will throw an error at the start. Use `isCircular(obj)` to pre-check.
+> Use `return stop()` to end the callback and prevent further callbacks. DFS checks for cycles as it visits nodes and skips unread values after stopping. BFS checks the whole input before callbacks. Call `isCircular(obj)` first if you need full validation before DFS.
 
 ---
 
@@ -354,11 +340,10 @@ isCircular(a) // true
 
 ## Exceptions and boundaries
 
-- Invalid path or container type mismatch (e.g., executing `insert/up/down` on non-array) will throw error or silently return.
-- `insert` index out of bounds throws “the Index Out of Bounds”.
-- `set(arr, 'length', n)` requires `n` to be non-negative integer, otherwise throws “value: n is not a natural number”.
-- `mv` to non-object target with `toPath` pointing to primitive type throws error.
-- During writing, key names `__proto__` / `prototype` / `constructor` will be skipped.
+- `insert` requires an array. An index equal to its length appends. Invalid indices throw.
+- `swap` rejects ancestor and descendant pairs. Check that both nodes exist before swapping.
+- `set(arr, 'length', n)` requires a valid nonnegative integer length. Invalid array indices are ignored by `set`.
+- Use trusted URIs for writes. Avoid `__proto__`, `prototype` and `constructor`.
 
 ---
 

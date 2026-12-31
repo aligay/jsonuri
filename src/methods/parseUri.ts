@@ -3,7 +3,7 @@ export type UriSegment =
   | string
   | number
   | (string | number | (string | number)[])[]
-export function parseUri(path: UriSegment): string[] {
+export function parseUri(uri: UriSegment): string[] {
   const segments: string[] = []
   let invalid = false
 
@@ -48,7 +48,7 @@ export function parseUri(path: UriSegment): string[] {
     }
   }
 
-  process(path)
+  process(uri)
 
   return invalid ? [] : segments
 }

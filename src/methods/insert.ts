@@ -8,31 +8,22 @@ import {
   showError,
   toString,
 } from '../util'
-import get from './get'
-import { parent } from './parents'
-import { parseUri } from './parseUri'
+import { locate } from './writePath'
 
 export default (
   data: any,
-  path: string | number,
+  uri: string | number,
   value: any,
   direction: Direction = 'before',
 ): void => {
-  path = toString(path)
+  uri = toString(uri)
   if (!data) {
     showError(THE_PARAMETER_IS_ILLEGAL)
     return
   }
   if (!direction) throw new Error(DIRECTION_REQUIRED)
 
-  const parentPath = parent(path)
-  const parentData = parentPath ? get(data, parentPath) : data
-
-  if (!isArray(parentData)) throw new Error(`insert node ${MUST_BE_ARRAY}`)
-
-  const index = +(parseUri(path).pop() as string)
-
-  let toIndex = index
-
-  insertValue(parentData, toIndex, value, direction)
+  const { parent, key } = locate(data, uri)
+  if (!isArray(parent)) throw new Error(`insert node ${MUST_BE_ARRAY}`)
+  insertValue(parent, Number(key), value, direction)
 }

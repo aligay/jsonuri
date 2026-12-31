@@ -2,7 +2,9 @@
 
 [English](../README.md) | 简体中文
 
-一个轻量级、强大的 JSON 对象操作工具库，使用 linux 路径风格表达式来访问和修改嵌套的 JSON 数据，能快速访问数据的上级结构。
+jsonuri 用 URI 定位嵌套对象或数组中的节点。例如，`users/0/name` 指向第一个用户的名字。
+
+[AI 速查](../llms.txt) · 安装后可读取 `node_modules/jsonuri/llms.txt`。请优先查看项目所用版本随附的文档。
 
 [![npm](https://img.shields.io/npm/v/jsonuri.svg)](https://www.npmjs.com/package/jsonuri)
 [![codecov](https://codecov.io/gh/aligay/jsonuri/branch/master/graph/badge.svg)](https://app.codecov.io/gh/aligay/jsonuri/blob/master/dist%2Findex.js)
@@ -58,7 +60,7 @@ npm install jsonuri immer
 
 ### 在 Immer 的 produce 中使用 jsonuri
 
-从主入口导入写操作，将 `draft` 作为第一个参数。路径操作和普通赋值可以写在同一个回调中。
+从主入口导入写操作，将 `draft` 作为第一个参数。 URI 操作和普通赋值可以写在同一个回调中。
 
 ```ts
 import { produce } from 'immer'
@@ -121,20 +123,13 @@ setState(prev =>
 
 ---
 
-## 路径规则
+## URI 规则
 
-- 分隔符：`/`（如 `menu/popup/menuitem/0/value`）
-- 当前层：`.`；父级：`..`
-- 转义斜杠：在键名内使用 `\/`，如 `a\/b/c` 解析为段 `["a/b", "c"]`
-- 数组快捷段（仅 `get` 中解析，且要求当前值为数组）：
-  - `@first`（首元素）
-  - `@last` 或 `@length-1`（末元素）
-  - `@length-N`（倒数第 `N` 个，`N` ≥ 0 且整数）
-
-- **简单键** 与 **复杂路径** 的判定：
-  传入的 `path` 若是不含 `/` 的字符串或非负整数索引，则按“简单键/索引”处理；否则按“复杂路径”解析。
-
-> 若路径解析过程中父级超出根（例如过多的 `..`），解析将判定为非法并返回空结果。
+- URI 是节点在数据中的位置。代码用 `uri` 表示完整位置，用 `key` 表示当前键名。`parseUri('users/0/name')` 返回三个片段 `['users', '0', 'name']`。
+- `get(data, '/')` 读取根，`get(data, '')` 返回 `undefined`。解析时跳过 `.`，用 `..` 返回上级。越过根时 `parseUri` 返回 `[]`。
+- 键名含斜杠时写成 `\/`。在 JavaScript 中用 `get({ 'a/b': 1 }, 'a\\/b')` 读取该键。
+- 数组从 0 开始。读取时可用 `@first`、`@last` 或 `@length-N`（N 从 1 开始）。写入时优先使用明确的数字索引。
+- `jsonuri` 原地修改数据。`jsonuri/immer` 返回新状态，需要安装 Immer 10 或更高版本。
 
 ---
 
@@ -162,9 +157,9 @@ setState(prev =>
 
 ## API
 
-### `get(data, path)`
+### `get(data, uri)`
 
-按路径读取值。
+按 URI 读取值。
 
 ```ts
 get(data, 'menu/id') // 123
@@ -175,13 +170,13 @@ get([10, 11, 12], '@length-2') // 11
 get(data, '/') // 整个 data
 ```
 
-> 若中途遇到 `null/undefined`，直接返回该值；非法路径返回 `undefined`。
+> 若中途遇到 `null/undefined`，直接返回该值；非法 URI 返回 `undefined`。
 
 ---
 
-### `set(data, path, value)`
+### `set(data, uri, value)`
 
-按路径写入。中间缺失层会被创建为对象。
+按 URI 写入。中间缺失层会被创建为对象。
 对数组会使用 `splice` 写入；写入键名为 `length` 时会裁剪/扩展数组长度。
 
 ```ts
@@ -197,13 +192,11 @@ set(arr, 'length', 2)
 arr // [0,1]
 ```
 
-> 保护键名：`__proto__` / `prototype` / `constructor` 会被**跳过**（不会创建/写入）。
-
 ---
 
-### `rm(data, path)`
+### `rm(data, uri)`
 
-按路径删除值/项（对象用 `delete`，数组用 `splice`）。
+按 URI 删除值/项（对象用 `delete`，数组用 `splice`）。
 
 ```ts
 rm(data, 'menu/id')
@@ -215,9 +208,9 @@ get(data, 'menu/list') // [0,2,3,4]
 
 ---
 
-### `insert(data, path, value, direction = 'before')`
+### `insert(data, uri, value, direction = 'before')`
 
-**仅对数组** 生效：在 `path` 所指索引**之前/之后**插入一个元素。
+**仅对数组** 生效：在 `uri` 所指索引**之前/之后**插入一个元素。
 `direction` 仅支持 `'before' | 'after'`。
 
 ```ts
@@ -234,7 +227,7 @@ insert(data, 'menu/list/2', -1, 'after') // [9999,0,1,2,-1,3,4]
 
 ---
 
-### `mv(data, fromPath, toPath, direction = 'before')`
+### `mv(data, fromUri, toUri, direction = 'before')`
 
 移动节点。常见用法为**数组元素**跨/同层级移动到目标索引前后。
 
@@ -248,17 +241,13 @@ mv(data, 'menu/list/0', 'menu/list/3', 'before')
 get(data, 'menu/list') // [1,2,0,3,4]
 ```
 
-**当 `toPath` 指向的父容器为数组以外的对象/值时**：
-
-- 若 `get(data, toPath)` 不是对象/函数，将抛错（primitive values）。
-- 否则会把 `fromPath` 对应的值放到新路径 **`toPath + '/' + fromPath`** 下，然后删除 `fromPath`。
-  （这是源码的实际行为，注意新键名/嵌套可能包含 `fromPath` 的多段。）
+移动到对象时保留完整来源 URI。例如，将 `a/x` 移到对象 `b` 后得到 `b/a/x`。来源缺失、目标索引无效、目标字段已存在或移入自身后代时会抛错。
 
 ---
 
-### `swap(data, pathA, pathB)`
+### `swap(data, uriA, uriB)`
 
-交换两个路径的值（不存在的源会记录错误并保持原值）。
+交换两个 URI 的值（不存在的源会记录错误并保持原值）。
 
 ```ts
 set(data, 'menu/list', [0, 1, 2, 3, 4])
@@ -268,9 +257,9 @@ get(data, 'menu/list') // [4,1,2,3,0]
 
 ---
 
-### `up(data, path, step = 1)` / `down(data, path, step = 1)`
+### `up(data, uri, gap = 1)` / `down(data, uri, gap = 1)`
 
-将**数组**中某个元素上移/下移 `step` 步；越界将被钳制到边界。
+将**数组**中某个元素上移/下移 `gap` 步；越界将被钳制到边界。
 
 ```ts
 set(data, 'menu/list', [0, 1, 2, 3, 4])
@@ -286,7 +275,7 @@ get(data, 'menu/list') // [0,3,2,1,4]
 
 ### `normalizeUri(...parts)`
 
-组合并规范化路径片段（处理 `.`、`..` 和数组/嵌套传参）。
+组合并规范化 URI 片段（处理 `.`、`..` 和数组/嵌套传参）。
 
 ```ts
 normalizeUri('a', 'b') // 'a/b'
@@ -296,14 +285,14 @@ normalizeUri(['a', 'b', '../'], 'c') // 'a/c'
 相关辅助：
 
 - `parseUri(input)` → 返回**段数组**（含转义与 `..` 处理）
-- `parent(path)` → 返回父路径或 `null`
-- `parents(path)` → 返回从近到远所有父路径（不含自身），如 `a/b/c` → `['a/b','a']`
+- `parent(uri)` → 返回父 URI 或 `null`
+- `parents(uri)` → 返回从近到远所有父 URI（不含自身），如 `a/b/c` → `['a/b','a']`
 
 ---
 
 ### 遍历（含中止能力）
 
-所有遍历回调签名一致：`(value, key, parent, { uri, stop }) => any | Promise<any>`
+所有遍历回调签名一致：`(value, key, parent, { uri, stop }) => void | Promise<void>`
 
 - `walk` / `walkTopDownDFS`（同实现）
   自顶向下 **DFS-先序**；**不会**在根节点调用回调，只对根的子节点及以下调用。
@@ -324,11 +313,11 @@ await walk({ a: { a1: 'x' } }, (val, key, parent, { uri, stop }) => {
   // 回调不会在根 {a:{a1:'x'}} 触发
   // 第一次：val={a1:'x'}, key='a',   uri='a'
   // 第二次：val='x',      key='a1',  uri='a/a1'
-  if (uri === 'a/a1') stop() // 可中止后续遍历
+  if (uri === 'a/a1') return stop() // 可中止后续遍历
 })
 ```
 
-> 若输入对象存在循环引用，四种遍历都会在开始前抛出错误。可先用 `isCircular(obj)` 预检。
+> 用 `return stop()` 结束当前回调并停止后续回调。DFS 在访问节点时检测循环引用，停止后不再读取后续节点的值。BFS 会在回调前预检整个输入。如需在 DFS 前完整检查，请调用 `isCircular(obj)`。
 
 ---
 
@@ -348,11 +337,10 @@ isCircular(a) // true
 
 ## 异常与边界
 
-- 非法路径或容器类型不匹配（如对非数组执行 `insert/up/down`）会抛错或静默返回。
-- `insert` 索引越界抛出 “the Index Out of Bounds”。
-- `set(arr, 'length', n)` 要求 `n` 为非负整数，否则抛出 “value: n is not a natural number”。
-- `mv` 到非对象目标且 `toPath` 指向原始类型时抛错（primitive values）。
-- 写入时会跳过键名 `__proto__` / `prototype` / `constructor`。
+- `insert` 要求数组和有效索引，等于数组长度时追加。非法索引会抛错。
+- `swap` 禁止交换祖先与后代。交换前请确认两个位置都存在。
+- `set(arr, 'length', n)` 要求合法的非负整数长度。写入无效数组索引会被忽略。
+- 只使用可信的写入 URI。避免使用 `__proto__`、`prototype`、`constructor`。
 
 ---
 
